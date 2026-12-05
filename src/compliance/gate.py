@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from .models import (
+    _ISSUER_SECRET,
     ApprovedOrder,
     GateDecision,
     RepairSuggestion,
@@ -50,7 +51,7 @@ class ComplianceGate:
         self._policy = policy
         self._snapshot_builder = snapshot_builder
         self._rules = rules
-        self._token = _GateToken()
+        self._token = _GateToken(_ISSUER_SECRET)
 
     @property
     def policy_version(self) -> str:
@@ -114,6 +115,7 @@ class ComplianceGate:
             post_trade_cash_paise=snap.cash_paise,
             policy_version=self.policy_version,
             _token=self._token,
+            source_state_version=snap.state_version,
         )
         return GateDecision(
             approved=True,

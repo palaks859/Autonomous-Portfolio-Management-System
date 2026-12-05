@@ -1,0 +1,15 @@
+profile_schema_version: "1.0.0"
+account_archetypes:
+  INDIVIDUAL:
+    default_rebalance_days: 20
+  RETIREE:
+    withdrawal_sensitive: true
+  TRUST:
+    restricted_assets: ["NCD_BB_1"]
+    restricted_issuers: ["RIL"]
+  CORPORATE:
+    default_rebalance_days: 20
+  EDGE_CASE:
+    max_risk_score: 1
+    min_rating_rank: 5
+    max_monthly_trades: 3

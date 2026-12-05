@@ -1,0 +1,5 @@
+scenario_id: "downgrade_wave"
+window: { start_day: 340, end_day: 375 }
+downgrade_day: 345
+target_asset: "NCD_AA_1"
+new_rating: "BBB"

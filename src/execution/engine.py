@@ -10,8 +10,10 @@ class ExecutionEngine:
         self.executed_count = 0
 
     def execute(self, approved_order: ApprovedOrder) -> None:
-        if not isinstance(approved_order, ApprovedOrder) or not isinstance(
-            approved_order._token, _GateToken
+        if (
+            not isinstance(approved_order, ApprovedOrder)
+            or not isinstance(approved_order._token, _GateToken)
+            or not approved_order._token.is_authentic()
         ):
             raise PermissionError("ExecutionEngine requires a valid gate-issued ApprovedOrder")
         self._portfolio_engine.apply_approved_order(approved_order)

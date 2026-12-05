@@ -1,0 +1,5 @@
+scenario_id: "crash_shock"
+window: { start_day: 120, end_day: 155 }
+equity_annual_drift_delta: -0.45
+equity_vol_multiplier: 1.8
+gsec_annual_drift_delta: 0.03

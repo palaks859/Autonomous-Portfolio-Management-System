@@ -41,12 +41,14 @@ class PostTradeSnapshot:
     market_day: int
     last_trade_day: int
     is_market_data_valid: bool
+    quote_price_paise: int | None = None
+    state_version: int = 0
 
 
-def _bps(part_paise: int, total_paise: int) -> int:
+def _exceeds_bps(part_paise: int, total_paise: int, cap_bps: int) -> bool:
     if total_paise <= 0:
-        return 10_000
-    return int((Decimal(part_paise) * Decimal(10_000)) // Decimal(total_paise))
+        return part_paise > 0
+    return part_paise * 10_000 > cap_bps * total_paise
 
 
 def eval_r1_single_issuer(snap: PostTradeSnapshot, cfg: dict[str, Any]) -> RuleViolation | None:
@@ -54,7 +56,7 @@ def eval_r1_single_issuer(snap: PostTradeSnapshot, cfg: dict[str, Any]) -> RuleV
         return None
     cap_bps = min(snap.client_max_issuer_bps, int(cfg.get("default_max_bps", 1000)))
     for issuer_id, issuer_val in snap.issuer_values_paise.items():
-        if _bps(issuer_val, snap.nav_paise) > cap_bps:
+        if _exceeds_bps(issuer_val, snap.nav_paise, cap_bps):
             return RuleViolation("R1", f"Issuer {issuer_id} exceeds max {cap_bps} bps")
     return None
 
@@ -64,7 +66,7 @@ def eval_r2_max_sector(snap: PostTradeSnapshot, cfg: dict[str, Any]) -> RuleViol
         return None
     cap_bps = min(snap.client_max_sector_bps, int(cfg.get("default_max_bps", 3000)))
     for sector, sector_val in snap.sector_values_paise.items():
-        if _bps(sector_val, snap.nav_paise) > cap_bps:
+        if _exceeds_bps(sector_val, snap.nav_paise, cap_bps):
             return RuleViolation("R2", f"Sector {sector} exceeds max {cap_bps} bps")
     return None
 
@@ -117,7 +119,7 @@ def eval_r6_min_liquidity_buffer(
         )
         else 0
     )
-    if required_bps > 0 and _bps(snap.cash_paise, snap.nav_paise) < required_bps:
+    if required_bps > 0 and snap.cash_paise * 10_000 < required_bps * snap.nav_paise:
         return RuleViolation(
             "R6",
             f"Cash buffer below {required_bps} bps for withdrawal in "
@@ -189,6 +191,11 @@ def eval_r11_order_and_price_sanity(
     max_stale = int(cfg.get("max_stale_days", 1))
     if not snap.is_market_data_valid or snap.price_paise < min_price:
         return RuleViolation("R11", f"Invalid or below-floor price: {snap.price_paise}")
+    if snap.quote_price_paise is not None and snap.price_paise != snap.quote_price_paise:
+        return RuleViolation(
+            "R11",
+            f"Order price {snap.price_paise} differs from market quote {snap.quote_price_paise}",
+        )
     if snap.market_day - snap.last_trade_day > max_stale:
         return RuleViolation(
             "R11",

@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Literal
 
+_ISSUER_SECRET = object()
+
 
 class Side(str, Enum):
     BUY = "BUY"
@@ -46,6 +48,14 @@ class RepairSuggestion:
 class _GateToken:
     """Private capability token restricted to ComplianceGate."""
 
+    def __init__(self, secret: object | None = None) -> None:
+        if secret is not _ISSUER_SECRET:
+            raise PermissionError("_GateToken can only be minted by ComplianceGate")
+        self._secret = secret
+
+    def is_authentic(self) -> bool:
+        return self._secret is _ISSUER_SECRET
+
 
 @dataclass(frozen=True)
 class ApprovedOrder:
@@ -54,9 +64,10 @@ class ApprovedOrder:
     post_trade_cash_paise: int
     policy_version: str
     _token: _GateToken
+    source_state_version: int = 0
 
     def __post_init__(self) -> None:
-        if not isinstance(self._token, _GateToken):
+        if not isinstance(self._token, _GateToken) or not self._token.is_authentic():
             raise PermissionError("ApprovedOrder can only be created by ComplianceGate")
 
 

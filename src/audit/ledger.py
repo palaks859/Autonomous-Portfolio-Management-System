@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from decimal import Decimal
 from typing import Any
 
 from src.clients.models import ClientProfile
@@ -132,14 +131,14 @@ class IndependentAuditor:
 
         if nav > 0:
             for issuer_id, val in issuer_totals.items():
-                bps = int((Decimal(val) * Decimal(10_000)) // Decimal(nav))
-                if bps > client.max_issuer_bps:
+                if val * 10_000 > client.max_issuer_bps * nav:
+                    bps = (val * 10_000) // nav
                     breaches.append(
                         f"{client.client_id}: issuer {issuer_id} {bps} > {client.max_issuer_bps}"
                     )
             for sector, val in sector_totals.items():
-                bps = int((Decimal(val) * Decimal(10_000)) // Decimal(nav))
-                if bps > client.max_sector_bps:
+                if val * 10_000 > client.max_sector_bps * nav:
+                    bps = (val * 10_000) // nav
                     breaches.append(
                         f"{client.client_id}: sector {sector} {bps} > {client.max_sector_bps}"
                     )

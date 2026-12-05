@@ -12,6 +12,7 @@ from .models import ClientPortfolio, MarketQuote
 class PortfolioEngine:
     def __init__(self, profiles: list[ClientProfile]) -> None:
         self._profiles: dict[str, ClientProfile] = {p.client_id: p for p in profiles}
+        self.state_version: int = 0
         self._portfolios: dict[str, ClientPortfolio] = {
             p.client_id: ClientPortfolio(
                 client_id=p.client_id,
@@ -110,9 +111,13 @@ class PortfolioEngine:
             market_day=order.market_day,
             last_trade_day=order.last_trade_day,
             is_market_data_valid=quote.is_valid,
+            quote_price_paise=quote.price_paise,
+            state_version=self.state_version,
         )
 
     def apply_approved_order(self, approved: ApprovedOrder) -> None:
+        if approved.source_state_version != self.state_version:
+            raise RuntimeError("Stale ApprovedOrder: portfolio state modified since gate approval")
         order = approved.order
         port = self._portfolios[order.client_id]
         notional = order.quantity * order.price_paise
@@ -127,3 +132,4 @@ class PortfolioEngine:
             else:
                 port.holdings[order.asset_id] = new_qty
         port.trade_days_history.append(order.market_day)
+        self.state_version += 1

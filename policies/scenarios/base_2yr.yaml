@@ -1,0 +1,8 @@
+scenario_id: "base_2yr"
+total_days: 500
+default_seed: 42
+regimes:
+  - { name: "CALM", start_day: 1, end_day: 119 }
+  - { name: "CRASH", start_day: 120, end_day: 155 }
+  - { name: "RATE_SHOCK", start_day: 240, end_day: 280 }
+  - { name: "DOWNGRADE_WAVE", start_day: 340, end_day: 375 }
