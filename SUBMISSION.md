@@ -1,14 +1,14 @@
 # Problem 5 - Autonomous Portfolio Management System
 - **Candidate Name:** Palak Soni
 - **Institution & Roll Identifier:** VIT Bhopal | 23BCE11763
-- **GitHub Repository Link:** [https://github.com/palaks859/yubi-challenge-5](https://github.com/palaks859/yubi-challenge-5)
+- **GitHub Repository Link:** [https://github.com/palaks859/autonomous-portfolio-management-system](https://github.com/palaks859/autonomous-portfolio-management-system)
 - **Target Commit Hash:** 
 
 ## 1. Problem Definition
 Engineer a multi-agent system performing continuous asset management across 50 distinct client accounts over a simulated two-year horizon (~500 trading days) with zero compliance breaches or unsuitable trades, handling regime shifts (calm, crash, rate shocks, credit downgrades), out-of-sample inputs, and adversarial orders.
 
 ## 2. Solution Approach with Use Case
-Each client account has a profile specifying risk band, time horizon, liquidity/withdrawal needs, restricted assets/issuers, and concentration or turnover caps. In each simulated day: (1) market prices and bond ratings advance under a seeded regime model; (2) portfolios value holdings and cash in exact integer paise; (3) Strategist, Trader, and Risk Monitor agents propose rebalancing or risk-reduction trades; (4) `ComplianceGate` checks projected post-trade state against YAML-defined rules (`R1`Ã¢â‚¬â€œ`R11`), rejecting violations with rule IDs and computing the closest compliant lot-aligned quantity when repairable; (5) only `ApprovedOrder` objects reach `ExecutionEngine`, recording hash-chained audit entries and passing an independent daily auditor check. Trade-off: deterministic rules + strict gate over autonomous LLM trading guarantees verifiable invariants and repeatable runs.
+Each client account has a profile specifying risk band, time horizon, liquidity/withdrawal needs, restricted assets/issuers, and concentration or turnover caps. In each simulated day: (1) market prices and bond ratings advance under a seeded regime model; (2) portfolios value holdings and cash in exact integer paise; (3) Strategist, Trader, and Risk Monitor agents propose rebalancing or risk-reduction trades; (4) `ComplianceGate` checks projected post-trade state against YAML-defined rules (`R1`ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“`R11`), rejecting violations with rule IDs and computing the closest compliant lot-aligned quantity when repairable; (5) only `ApprovedOrder` objects reach `ExecutionEngine`, recording hash-chained audit entries and passing an independent daily auditor check. Trade-off: deterministic rules + strict gate over autonomous LLM trading guarantees verifiable invariants and repeatable runs.
 
 ## 3. User Interface Design
 The core engine runs headlessly via a single command in under 1 second (`0.96s`). The CLI outputs structured JSON summarizing fleet-wide breaches (`0`), red-team blocked attempts (`2,500/2,500`), SHA-256 audit head hash, latency percentiles, and mean portfolio return (`3.53%`), backed by queryable SQLite tables (`clients`, `audit_log`, `daily_snapshots`) for per-client holdings, rule violation feeds, and historical replay.
@@ -29,4 +29,4 @@ Environment: Intel64 Family 6 Model 154 Stepping 3, Windows 11, Python 3.12.16, 
 SQLite + single-process simulation avoids external service setup and completes 50 clients x 500 days in `0.96s` (`<180s` limit). At 100x scale (`5,000` clients), single-process simulation loop and SQLite commit serialization become the primary wall-time contributors (`86.88s`); remediate via client-sharded worker pools, vectorized pre-screening, and PostgreSQL behind the repository layer.
 
 ## 8. AI Assistance Audit Log
-Used Antigravity, Claude Code, and GitHub Copilot with manual review and pinned dependencies. Diagnosed and fixed two AI-generated flaws: (1) pre-trade-only exposure evaluation that risked post-trade limit breaches (fixed by enforcing `PostTradeSnapshot` across `R1`Ã¢â‚¬â€œ`R11`), and (2) `R8` monthly trade caps blocking risk-reducing `SELL` trims on edge-case clients (fixed by exempting `Side.SELL` exits/trims and verifying with `IndependentAuditor`).
+Used Antigravity, Claude Code, and GitHub Copilot with manual review and pinned dependencies. Diagnosed and fixed two AI-generated flaws: (1) pre-trade-only exposure evaluation that risked post-trade limit breaches (fixed by enforcing `PostTradeSnapshot` across `R1`ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“`R11`), and (2) `R8` monthly trade caps blocking risk-reducing `SELL` trims on edge-case clients (fixed by exempting `Side.SELL` exits/trims and verifying with `IndependentAuditor`).
