@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Literal
 
 from src.clients.models import ClientProfile
@@ -42,6 +41,70 @@ class MultiAgentAdvisor:
             }
         return {aid: min(w, max_w) for aid, w in raw.items()}
 
+    def _trim_concentration(
+        self,
+        day: int,
+        client: ClientProfile,
+        portfolio: ClientPortfolio,
+        quotes: dict[str, MarketQuote],
+        exited: set[str],
+        nav: int,
+    ) -> list[TradeOrder]:
+        """Sell down any issuer or sector whose combined exposure exceeds the client's cap."""
+        if nav <= 0:
+            return []
+        held = {
+            aid: qty
+            for aid, qty in portfolio.holdings.items()
+            if qty > 0 and aid in quotes and aid not in exited
+        }
+        sold: dict[str, int] = {}
+        orders: list[TradeOrder] = []
+        for attr, cap_bps in (
+            ("issuer_id", client.max_issuer_bps),
+            ("sector", client.max_sector_bps),
+        ):
+            groups: dict[str, list[str]] = {}
+            for aid in held:
+                groups.setdefault(getattr(quotes[aid], attr), []).append(aid)
+            for members in groups.values():
+
+                def value(a: str) -> int:
+                    return (held[a] - sold.get(a, 0)) * quotes[a].price_paise
+
+                total = sum(value(a) for a in members)
+                if total * 10_000 <= cap_bps * nav:
+                    continue
+                excess = total - nav * int(cap_bps * 0.85) // 10_000
+                for aid in sorted(members, key=value, reverse=True):
+                    avail = held[aid] - sold.get(aid, 0)
+                    if excess <= 0 or avail <= 0:
+                        break
+                    q = quotes[aid]
+                    qty = min(avail, max(1, -(-excess // q.price_paise)))
+                    cls: Literal["EQUITY", "G_SEC", "NCD"] = q.asset_class  # type: ignore[assignment]
+                    orders.append(
+                        TradeOrder(
+                            order_id=self._next_id("TRIM"),
+                            client_id=client.client_id,
+                            asset_id=aid,
+                            issuer_id=q.issuer_id,
+                            sector=q.sector,
+                            asset_class=cls,
+                            side=Side.SELL,
+                            quantity=qty,
+                            price_paise=q.price_paise,
+                            market_day=day,
+                            last_trade_day=q.last_trade_day,
+                            risk_score=q.risk_score,
+                            maturity_days=q.maturity_days,
+                            source_agent="risk_monitor",
+                        )
+                    )
+                    sold[aid] = sold.get(aid, 0) + qty
+                    excess -= qty * q.price_paise
+        return orders
+
     def propose_daily_orders(
         self,
         day: int,
@@ -51,6 +114,7 @@ class MultiAgentAdvisor:
         downgraded_assets: frozenset[str],
     ) -> list[TradeOrder]:
         orders: list[TradeOrder] = []
+        exited: set[str] = set()
         nav = portfolio.cash_paise + sum(
             qty * quotes[aid].price_paise
             for aid, qty in portfolio.holdings.items()
@@ -70,6 +134,7 @@ class MultiAgentAdvisor:
                 or q.risk_score > client.max_risk_score
             )
             if must_exit:
+                exited.add(aid)
                 orders.append(
                     TradeOrder(
                         order_id=self._next_id("RISK"),
@@ -90,34 +155,9 @@ class MultiAgentAdvisor:
                 )
                 continue
 
-            if nav > 0:
-                val = qty * q.price_paise
-                bps = int((Decimal(val) * Decimal(10_000)) // Decimal(nav))
-                if bps > client.max_issuer_bps:
-                    target_val = int(
-                        (Decimal(nav) * Decimal(int(client.max_issuer_bps * 0.85)))
-                        // Decimal(10_000)
-                    )
-                    excess_val = max(0, val - target_val)
-                    trim_qty = min(qty, max(1, (excess_val + q.price_paise - 1) // q.price_paise))
-                    orders.append(
-                        TradeOrder(
-                            order_id=self._next_id("TRIM"),
-                            client_id=client.client_id,
-                            asset_id=aid,
-                            issuer_id=q.issuer_id,
-                            sector=q.sector,
-                            asset_class=asset_cls,
-                            side=Side.SELL,
-                            quantity=trim_qty,
-                            price_paise=q.price_paise,
-                            market_day=day,
-                            last_trade_day=q.last_trade_day,
-                            risk_score=q.risk_score,
-                            maturity_days=q.maturity_days,
-                            source_agent="risk_monitor",
-                        )
-                    )
+        # 1b. Risk Monitor: trim aggregate issuer / sector drift (market moves can push
+        #     combined exposure over the caps even when no single asset is over)
+        orders.extend(self._trim_concentration(day, client, portfolio, quotes, exited, nav))
 
         # 2. Strategist + Trader: periodic rebalancing
         if (day == 1 or day % self.rebalance_every_days == 0) and nav > 0:
