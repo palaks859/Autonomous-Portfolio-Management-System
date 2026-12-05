@@ -1,0 +1,58 @@
+policy_version: "1.0.0"
+market_flavor: "india_inspired_risk_meter"
+# Suitability rules are inspired by risk-profiling / risk-o-meter concepts (not a regulatory claim).
+
+risk_bands:
+  conservative:
+    max_risk_score: 2
+    min_credit_rating: "AA"
+    min_cash_buffer_bps: 1000   # 10.00%
+  moderate:
+    max_risk_score: 3
+    min_credit_rating: "A"
+    min_cash_buffer_bps: 500    # 5.00%
+  aggressive:
+    max_risk_score: 5
+    min_credit_rating: "BB"
+    min_cash_buffer_bps: 100    # 1.00%
+
+rating_rank:
+  AAA: 5
+  AA: 4
+  A: 3
+  BBB: 2
+  BB: 1
+  DEFAULT: 0
+
+rules:
+  R1_max_single_issuer:
+    enabled: true
+    default_max_bps: 1000        # 10.00%
+  R2_max_sector_exposure:
+    enabled: true
+    default_max_bps: 3000        # 30.00%
+  R3_max_asset_risk_band:
+    enabled: true
+  R4_restricted_list:
+    enabled: true
+  R5_no_negative_cash_or_leverage:
+    enabled: true
+  R6_min_liquidity_buffer:
+    enabled: true
+    upcoming_withdrawal_window_days: 30
+    extra_buffer_bps: 1000       # +10.00% cash/liquid buffer if withdrawal due soon
+  R7_min_credit_rating:
+    enabled: true
+  R8_max_monthly_trades:
+    enabled: true
+    default_max_trades_per_30d: 25
+  R9_bond_maturity_vs_horizon:
+    enabled: true
+    max_maturity_to_horizon_ratio: "1.0"
+  R10_downgraded_holding_exit:
+    enabled: true
+    allow_reduce_or_exit_only: true
+  R11_order_and_price_sanity:
+    enabled: true
+    max_stale_days: 1
+    min_price_paise: 100
